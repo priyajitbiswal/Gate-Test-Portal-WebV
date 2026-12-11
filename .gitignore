@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+portal.db
+portal.db-journal
+data/keys/*.json
+solutions/*.pdf
