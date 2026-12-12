@@ -3,7 +3,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pad3 = n => String(n).padStart(3, '0');
-const SERIES = { go: 'GO Classes', me: 'Made Easy', zeal: 'Zeal', pw: 'PW' };
+const SERIES = { go: 'GO Classes', me: 'Made Easy', zeal: 'Zeal', pw: 'PW', bijzli: 'BIJZLI Classes' };
 const api = async (url, opt) => {
   const r = await fetch(url, opt && opt.body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, ...opt, body: JSON.stringify(opt.body) } : opt);
   if (!r.ok) throw new Error(url + ' -> ' + r.status);
