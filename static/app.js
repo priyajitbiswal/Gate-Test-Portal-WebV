@@ -116,7 +116,7 @@ async function pageIntro(series, tid) {
   <div class="sub">${[SERIES[t.series] || t.series, t.group, t.subject].filter(Boolean).map(esc).join(' · ')}</div>
   <div class="stats"><div class="stat"><div class="v">${t.duration}</div><div class="l">Minutes</div></div>
   <div class="stat"><div class="v">${t.total_q}</div><div class="l">Questions</div></div>
-  <div class="stat"><div class="v">${num(t.computed_marks)}</div><div class="l">Total marks</div></div>
+  <div class="stat"><div class="v">${num(t.computed_marks ?? t.max_marks)}</div><div class="l">Total marks</div></div>
   <div class="stat"><div class="v">${t.has_key ? '✓' : t.keyed + '/' + t.total_q}</div><div class="l">Answer key</div></div></div>
   <div class="two"><div class="card"><h3>Instructions</h3><ul class="clean">
    <li>Sections: ${Object.entries(secs).map(([s, v]) => `<b>${esc(s)}</b> (${v.n} Q, ${num(v.m)} marks)`).join(' · ')}</li>
@@ -228,7 +228,7 @@ function paint() {
 }
 function keys(e) {
   if (R && e.altKey && e.key.toLowerCase() === 'c') { e.preventDefault(); Calc.toggle(); return; }
-  if (!R || /INPUT|TEXTAREA/.test(e.target.tagName) || !$('#modal').classList.contains('hidden')) return;
+  if (!R || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName) || !$('#modal').classList.contains('hidden')) return;
   const k = e.key.toLowerCase(), q = R.qs[R.cur - 1];
   if ('abcd'.includes(k) && k.length === 1 && q.type !== 'NAT') pick(k.toUpperCase());
   else if (k === 'arrowright' || k === 'n') go(R.cur + 1); else if (k === 'arrowleft' || k === 'p') go(R.cur - 1);
@@ -286,7 +286,7 @@ async function pageResult(id) {
    <h2>Review</h2><div class="filters" id="rf">${[['all', 'All'], ['correct', 'Correct'], ['wrong', 'Wrong'], ['skipped', 'Unattempted'], ['nokey', 'No key'], ['marked', 'Marked']].map(([k, l]) => `<button class="chip ${RF.f === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}<span class="sp"></span><button class="btn sm" id="expall">${r.questions.some(q => q.has_sol) ? '💡 Show all solutions' : 'Expand all'}</button></div>
    <div class="tablewrap review"><table id="rt"></table></div>
    <div style="margin-top:20px;display:flex;gap:10px"><a class="btn pri" href="#/test/${a.series}/${a.test}">Retake</a><button class="btn dng" id="del">Delete this attempt</button></div></div>`;
-  const ans = x => x == null ? '—' : Array.isArray(x) ? (x.length ? x.join(', ') : '—') : esc(Array.isArray(x) ? x.join('–') : x);
+  const ans = x => x == null ? '—' : Array.isArray(x) ? (x.length ? esc(x.join(', ')) : '—') : esc(x);
   const keyStr = q => q.key == null ? '—' : Array.isArray(q.key) ? (q.type === 'NAT' ? q.key.join(' to ') : q.key.join(', ')) : q.key;
   const drawRows = () => {
     const rows = r.questions.filter(q => RF.f === 'all' || RF.f === q.status || (RF.f === 'marked' && q.marked));
