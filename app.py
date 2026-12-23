@@ -86,6 +86,11 @@ def load_meta(series, tid):
             raw_sub = meta.get('subject', '')
             meta['group'] = norm_group(meta, raw_sub)
             meta['subject'] = norm_subject(raw_sub)
+            for q in meta.get('questions', []):
+                if q.get('type') == 'MCQ' and isinstance(q.get('ans'), list) and len(q['ans']) > 1:
+                    q['type'] = 'MSQ'
+                if q.get('type') in ('MSQ', 'NAT'):
+                    q['neg'] = 0.0
             _meta_cache[p] = (m, meta)
     return _meta_cache[p][1]
 
