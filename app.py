@@ -81,7 +81,7 @@ def load_meta(series, tid):
     m = os.path.getmtime(p)
     c = _meta_cache.get(p)
     if not c or c[0] != m:
-        with open(p) as f:
+        with open(p, encoding='utf-8') as f:
             meta = json.load(f)
             raw_sub = meta.get('subject', '')
             meta['group'] = norm_group(meta, raw_sub)
@@ -99,7 +99,7 @@ def key_path(series, tid): return os.path.join(KEYS, f'{series}__{tid}.json')
 def load_custom_key(series, tid):
     p = key_path(series, tid)
     if os.path.exists(p):
-        with open(p) as f: return json.load(f)
+        with open(p, encoding='utf-8') as f: return json.load(f)
     return {}
 
 def parse_answer(typ, raw):
@@ -200,24 +200,23 @@ def img(series, tid, fn):
 
 @app.route('/api/tests')
 def api_tests():
-    rows = db().execute("SELECT series,test_id,status,COUNT(*) n,MAX(CASE WHEN status='submitted' THEN json_extract(result,'$.score') END) best,"
+    rows = db().execute("SELECT series,test_id,SUM(CASE WHEN status='submitted' THEN 1 ELSE 0 END) n,"
+                        "MAX(CASE WHEN status='submitted' THEN json_extract(result,'$.score') END) best,"
                         "MAX(CASE WHEN status='submitted' THEN json_extract(result,'$.max') END) mx,"
                         "MAX(CASE WHEN status='in_progress' THEN id END) live FROM attempts GROUP BY series,test_id").fetchall()
     stats = {}
     for r in rows:
-        s = stats.setdefault((r['series'], r['test_id']), dict(attempts=0, best=None, max=None, live=None))
-        s['attempts'] += r['n'] if r['status'] == 'submitted' else 0
-        if r['best'] is not None: s['best'], s['max'] = r['best'], r['mx']
-        if r['live']: s['live'] = r['live']
+        stats[(r['series'], r['test_id'])] = dict(attempts=r['n'] or 0, best=r['best'], max=r['mx'], live=r['live'])
     out = []
     natural = lambda p: [int(x) if x.isdigit() else x for x in re.split(r'(\d+)', p)]   # TEST 2 before TEST 10
     for p in sorted(glob.glob(os.path.join(DATA, '*', '*', 'meta.json')), key=natural):
-        with open(p) as f: m = json.load(f)
+        with open(p, encoding='utf-8') as f: m = json.load(f)
         ck = os.path.exists(key_path(m['series'], m['id']))
         st = stats.get((m['series'], m['id']), {})
+        has_key = m['has_key'] or (ck and len(effective_key(m, m['series'], m['id'])) == m['total_q'])
         out.append(dict(series=m['series'], id=m['id'], title=m['title'], group=norm_group(m), subject=norm_subject(m['subject']),
                         duration=m['duration'], max_marks=m['max_marks'], total_q=m['total_q'],
-                        has_key=m['has_key'] or ck, has_solutions=m['has_solutions'],
+                        has_key=has_key, has_solutions=m['has_solutions'],
                         attempts=st.get('attempts', 0), best=st.get('best'), best_max=st.get('max'), live=st.get('live')))
     return jsonify(out)
 
@@ -266,8 +265,14 @@ def get_attempt(aid):
 def save(aid):
     r = attempt_row(aid)
     if r['status'] != 'in_progress': return jsonify(ok=False)
-    d = request.get_json(force=True, silent=True) or json.loads(request.data or b'{}')
-    db().execute('UPDATE attempts SET state=?, elapsed=? WHERE id=?', (json.dumps(d['state']), float(d['elapsed']), aid))
+    d = request.get_json(force=True, silent=True)
+    if not isinstance(d, dict) or 'state' not in d or 'elapsed' not in d:
+        return jsonify(ok=False), 400
+    try:
+        elapsed = float(d['elapsed'])
+    except (TypeError, ValueError):
+        return jsonify(ok=False), 400
+    db().execute('UPDATE attempts SET state=?, elapsed=? WHERE id=?', (json.dumps(d['state']), elapsed, aid))
     db().commit(); return jsonify(ok=True)
 
 @app.route('/api/attempt/<int:aid>/submit', methods=['POST'])
@@ -293,7 +298,7 @@ def key_api(series, tid):
         new, bad = parse_key_text(m, txt)
         cur = load_custom_key(series, tid)
         cur.update({str(n): v for n, v in new.items()})
-        with open(key_path(series, tid), 'w') as f: json.dump(cur, f)
+        with open(key_path(series, tid), 'w', encoding='utf-8') as f: json.dump(cur, f)
         _refresh_results(series, tid, m)
         return jsonify(saved=len(new), bad=bad)
     if request.method == 'DELETE':
