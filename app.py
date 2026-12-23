@@ -36,6 +36,31 @@ def init_db():
     c.commit(); c.close()
 
 # ----------------------------------------------------------------- tests / keys
+SUBJECT_ALIASES = {
+    'C-Programming': 'C Programming',
+    'Programming And Data Structures': 'Data Structures',
+    'Data Structures And Algorithms': 'Data Structures',
+    'CO And Architecture': 'Computer Organization and Architecture',
+    'Co And Architecture': 'Computer Organization and Architecture',
+    'Computer Organization And Architecture': 'Computer Organization and Architecture',
+    'Database': 'Database Management System',
+    'Databases': 'Database Management System',
+    'Operating Systems': 'Operating System',
+    'Theory Of Computation': 'Theory of Computation',
+    # Non-subject categories (already covered by `group` / "All types")
+    'Advance Level': '',
+    'All India Mock Tests (AIMT)': '',
+    'Basic Level': '',
+    'Complete GATE Syllabus': '',
+    'Demo': '',
+    'GATE PYQ': '',
+    'Mixed Subjects': '',
+    'Mock': '',
+    'Mock GATE': '',
+    'Mock Level': '',
+}
+def norm_subject(s): return SUBJECT_ALIASES.get(s, s)
+
 _meta_cache = {}
 def load_meta(series, tid):
     if not (SAFE.match(series) and SAFE.match(tid)): abort(404)
@@ -44,7 +69,10 @@ def load_meta(series, tid):
     m = os.path.getmtime(p)
     c = _meta_cache.get(p)
     if not c or c[0] != m:
-        with open(p) as f: _meta_cache[p] = (m, json.load(f))
+        with open(p) as f:
+            meta = json.load(f)
+            meta['subject'] = norm_subject(meta.get('subject', ''))
+            _meta_cache[p] = (m, meta)
     return _meta_cache[p][1]
 
 def key_path(series, tid): return os.path.join(KEYS, f'{series}__{tid}.json')
@@ -168,7 +196,7 @@ def api_tests():
         with open(p) as f: m = json.load(f)
         ck = os.path.exists(key_path(m['series'], m['id']))
         st = stats.get((m['series'], m['id']), {})
-        out.append(dict(series=m['series'], id=m['id'], title=m['title'], group=m['group'], subject=m['subject'],
+        out.append(dict(series=m['series'], id=m['id'], title=m['title'], group=m['group'], subject=norm_subject(m['subject']),
                         duration=m['duration'], max_marks=m['max_marks'], total_q=m['total_q'],
                         has_key=m['has_key'] or ck, has_solutions=m['has_solutions'],
                         attempts=st.get('attempts', 0), best=st.get('best'), best_max=st.get('max'), live=st.get('live')))

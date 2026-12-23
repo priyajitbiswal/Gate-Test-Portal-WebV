@@ -68,13 +68,13 @@ async function pageHome() {
   }
   const groups = [...new Set(tests.map(t => t.group))];
   const draw = () => {
-    const subjects = [...new Set(tests.filter(t => (HF.series === 'all' || t.series === HF.series) && (HF.group === 'all' || t.group === HF.group)).map(t => t.subject))].sort();
+    const subjects = [...new Set(tests.filter(t => (HF.series === 'all' || t.series === HF.series) && (HF.group === 'all' || t.group === HF.group)).map(t => t.subject).filter(Boolean))].sort();
     if (HF.subject !== 'all' && !subjects.includes(HF.subject)) HF.subject = 'all';
     const f = tests.filter(t =>
       (HF.series === 'all' || t.series === HF.series) && (HF.group === 'all' || t.group === HF.group) &&
       (HF.subject === 'all' || t.subject === HF.subject) &&
       (HF.status === 'all' || (HF.status === 'new' && !t.attempts && !t.live) || (HF.status === 'done' && t.attempts) || (HF.status === 'live' && t.live)) &&
-      (!HF.q || (t.title + ' ' + t.subject).toLowerCase().includes(HF.q.toLowerCase())));
+      (!HF.q || (t.title + ' ' + (t.subject || '')).toLowerCase().includes(HF.q.toLowerCase())));
     const byG = {}; f.forEach(t => (byG[t.group + ' — ' + (SERIES[t.series] || t.series)] ||= []).push(t));
     const done = tests.filter(t => t.attempts).length;
     $('#list').innerHTML = (Object.keys(byG).length ? Object.entries(byG).map(([g, arr]) => `<h2>${esc(g)} <span class="sub">(${arr.length})</span></h2>
@@ -82,7 +82,7 @@ async function pageHome() {
     $('#cnt').textContent = `${f.length} of ${tests.length} tests shown · ${done} attempted`;
     $('#fsub').innerHTML = '<option value="all">All subjects</option>' + subjects.map(s => `<option ${s === HF.subject ? 'selected' : ''}>${esc(s)}</option>`).join('');
   };
-  const card = (t, i) => `<div class="card tcard tone-${tone(t.subject)}">
+  const card = (t, i) => `<div class="card tcard tone-${tone(t.subject || t.group)}">
       <div class="thead"><span class="idx">[${pad2(i + 1)}]</span><span class="tags">${t.live ? '<span class="badge live">in progress</span>' : ''}<span class="badge">${esc(SERIES[t.series] || t.series)}</span><span class="badge ${t.has_key ? 'ok' : 'no'}">${t.has_key ? 'key ✓' : 'no key'}</span></span></div>
       <div class="t">${esc(shortTitle(t.title))}</div>
       <div class="meta"><span>${t.duration} min</span><span>${t.total_q} Q</span><span>${num(t.max_marks)} marks</span>${t.has_solutions ? '<span>solutions</span>' : ''}</div>
@@ -112,7 +112,7 @@ async function pageIntro(series, tid) {
   const secs = {}; t.questions.forEach(q => { (secs[q.section] ||= { n: 0, m: 0 }); secs[q.section].n++; secs[q.section].m += q.pos; });
   const negs = [...new Set(t.questions.filter(q => q.type === 'MCQ').map(q => q.neg))];
   $('#app').innerHTML = navbar('home') + `<div class="wrap"><a class="back" href="#/">← All tests</a><h1>${esc(shortTitle(t.title))}</h1>
-  <div class="sub">${esc(SERIES[t.series] || t.series)} · ${esc(t.group)} · ${esc(t.subject)}</div>
+  <div class="sub">${[SERIES[t.series] || t.series, t.group, t.subject].filter(Boolean).map(esc).join(' · ')}</div>
   <div class="stats"><div class="stat"><div class="v">${t.duration}</div><div class="l">Minutes</div></div>
   <div class="stat"><div class="v">${t.total_q}</div><div class="l">Questions</div></div>
   <div class="stat"><div class="v">${num(t.computed_marks)}</div><div class="l">Total marks</div></div>
@@ -329,7 +329,7 @@ async function pageHistory() {
     ${[0, 25, 50, 75, 100].map(v => { const y = H - P - v * (H - 2 * P) / 100; return `<line class="grid-l" x1="${P}" x2="${W - P / 2}" y1="${y}" y2="${y}"/><text class="ax" x="4" y="${y + 4}">${v}%</text>`; }).join('')}
     <polyline class="ln" points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}"/>
     ${pts.map(p => `<a href="#/result/${p[2].id}"><circle class="dot" cx="${p[0]}" cy="${p[1]}" r="5"><title>${esc(shortTitle(p[2].title))}\n${num(p[2].score)}/${num(p[2].max)} (${p[2].pct}%)\n${fmtD(p[2].at)}</title></circle></a>`).join('')}</svg>`;
-  const bySub = {}; h.forEach(x => (bySub[x.subject || 'Other'] ||= []).push(x.pct));
+  const bySub = {}; h.forEach(x => (bySub[x.subject || x.group || 'Other'] ||= []).push(x.pct));
   const subs = Object.entries(bySub).map(([s, a]) => [s, a.reduce((p, c) => p + c, 0) / a.length, a.length]).sort((a, b) => a[1] - b[1]);
   app.innerHTML = navbar('hist') + `<div class="wrap"><h1>My Progress</h1>
    <div class="stats"><div class="stat"><div class="v">${h.length}</div><div class="l">Attempts</div></div><div class="stat"><div class="v">${new Set(h.map(x => x.series + x.test)).size}</div><div class="l">Different tests</div></div>
