@@ -61,6 +61,18 @@ SUBJECT_ALIASES = {
 }
 def norm_subject(s): return SUBJECT_ALIASES.get(s, s)
 
+GROUP_ALIASES = {
+    'Full Length (65Q)': 'Mock Tests',
+    'Full Syllabus': 'Mock Tests',
+    'Multi Subject': 'Subject Wise',
+    'Multi Subject (Round 2)': 'Subject Wise',
+    'Subject Wise (Round 1)': 'Subject Wise',
+}
+def norm_group(m, raw_subject=None):
+    if (raw_subject if raw_subject is not None else m.get('subject')) == 'Demo':
+        return 'Demo'
+    return GROUP_ALIASES.get(m.get('group', ''), m.get('group', ''))
+
 _meta_cache = {}
 def load_meta(series, tid):
     if not (SAFE.match(series) and SAFE.match(tid)): abort(404)
@@ -71,7 +83,9 @@ def load_meta(series, tid):
     if not c or c[0] != m:
         with open(p) as f:
             meta = json.load(f)
-            meta['subject'] = norm_subject(meta.get('subject', ''))
+            raw_sub = meta.get('subject', '')
+            meta['group'] = norm_group(meta, raw_sub)
+            meta['subject'] = norm_subject(raw_sub)
             _meta_cache[p] = (m, meta)
     return _meta_cache[p][1]
 
@@ -196,7 +210,7 @@ def api_tests():
         with open(p) as f: m = json.load(f)
         ck = os.path.exists(key_path(m['series'], m['id']))
         st = stats.get((m['series'], m['id']), {})
-        out.append(dict(series=m['series'], id=m['id'], title=m['title'], group=m['group'], subject=norm_subject(m['subject']),
+        out.append(dict(series=m['series'], id=m['id'], title=m['title'], group=norm_group(m), subject=norm_subject(m['subject']),
                         duration=m['duration'], max_marks=m['max_marks'], total_q=m['total_q'],
                         has_key=m['has_key'] or ck, has_solutions=m['has_solutions'],
                         attempts=st.get('attempts', 0), best=st.get('best'), best_max=st.get('max'), live=st.get('live')))

@@ -66,7 +66,8 @@ async function pageHome() {
     <pre>python build_data.py --go go26_testseries_question.pdf --me me26_testseries_sol.pdf</pre>
     <p>then refresh this page.</p></div></div>`; return;
   }
-  const groups = [...new Set(tests.map(t => t.group))];
+  const groupOrder = ['Mock Tests', 'Subject Wise', 'Topic Wise', 'Previous Year Papers', 'Demo'];
+  const groups = [...new Set(tests.map(t => t.group))].sort((a, b) => (groupOrder.indexOf(a) + 1 || 99) - (groupOrder.indexOf(b) + 1 || 99));
   const draw = () => {
     const subjects = [...new Set(tests.filter(t => (HF.series === 'all' || t.series === HF.series) && (HF.group === 'all' || t.group === HF.group)).map(t => t.subject).filter(Boolean))].sort();
     if (HF.subject !== 'all' && !subjects.includes(HF.subject)) HF.subject = 'all';
